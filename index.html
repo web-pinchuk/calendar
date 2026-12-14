@@ -139,8 +139,9 @@
     <div class="pop-head">
       <button type="button" class="swatch" id="fColor" aria-label="Project color" title="Project color"></button>
       <input class="pop-title" id="fTitle" type="text" data-i18n-ph="titlePh" placeholder="Project name" maxlength="80" required role="combobox" aria-autocomplete="list" aria-controls="fProjects" aria-expanded="false">
+      <button type="button" class="proj-all" id="fProjAll" aria-label="Existing projects" title="Existing projects" aria-haspopup="listbox" aria-controls="fProjects" aria-expanded="false" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button>
+      <div class="proj-list" id="fProjects" role="listbox" hidden></div>
     </div>
-    <div class="proj-list" id="fProjects" role="listbox" hidden></div>
     <div class="colors" id="fColors" hidden></div>
     <label class="row">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>

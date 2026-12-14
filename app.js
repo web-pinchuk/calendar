@@ -360,6 +360,8 @@
     $('fColor').title = L().color;
     $('fColor').setAttribute('aria-label', L().color);
     $('fProjects').setAttribute('aria-label', L().projPick);
+    $('fProjAll').setAttribute('aria-label', L().projPick);
+    $('fProjAll').title = L().projPick;
     if (GUEST) document.querySelectorAll('[data-i18n="planner"]').forEach(n => { n.textContent = L().planStats; }); // a viewer gets the statistics only
   }
   document.querySelectorAll('#lang button').forEach(b => {
@@ -827,6 +829,9 @@
   };
   const START_OPTS = timeOptions(DAY_START), END_OPTS = timeOptions(DAY_START + 15);
 
+  // Projects a new block can be given to: everything in the calendar but the breaks, newest first.
+  const projectChoices = () => statData().filter(p => p.color !== 'neutral').sort((a, b) => b.last.localeCompare(a.last));
+
   function buildEditor() {
     PALETTE.forEach(c => {
       const b = el('button');
@@ -839,10 +844,15 @@
     });
     $('fColor').onclick = () => { $('fColors').hidden = !$('fColors').hidden; placePop(); };
     // Existing projects under the name of a new block, as in the statistics list: picking one fills in
-    // its name and its latest colour; a new name is simply typed.
-    const nameInput = $('fTitle'), projList = $('fProjects');
-    let picks = [], active = -1;
-    const showPicks = on => { projList.hidden = !on; nameInput.setAttribute('aria-expanded', on); placePop(); };
+    // its name and its latest colour; a new name is simply typed. Typing narrows the list down;
+    // the chevron in the field opens all of it, like a select.
+    const nameInput = $('fTitle'), projList = $('fProjects'), projAll = $('fProjAll');
+    let picks = [], active = -1, whole = false; // `whole`: the list on screen is not narrowed down
+    const showPicks = on => {
+      projList.hidden = !on;
+      nameInput.setAttribute('aria-expanded', on);
+      projAll.setAttribute('aria-expanded', on);
+    };
     const pickProject = p => { nameInput.value = p.title; setColor(COLOR[p.color] ? p.color : PALETTE[0].id); showPicks(false); };
     const markOpt = i => {
       active = i;
@@ -851,10 +861,11 @@
       nameInput.setAttribute('aria-activedescendant', projList.children[i].id);
       projList.children[i].scrollIntoView({ block: 'nearest' });
     };
-    const renderPicks = () => {
+    const renderPicks = all => { // all === true: every project, whatever is typed
       if (!draft || draft.id) { showPicks(false); return; } // only when adding a project
-      const q = nameInput.value.trim().toLowerCase();
-      picks = statData().filter(p => p.color !== 'neutral' && p.id.includes(q)).sort((a, b) => b.last.localeCompare(a.last));
+      const q = all === true ? '' : nameInput.value.trim().toLowerCase();
+      whole = !q;
+      picks = projectChoices().filter(p => p.id.includes(q));
       projList.replaceChildren(...picks.map((p, i) => {
         const b = el('button', 'proj-opt st-pname');
         b.type = 'button';
@@ -874,14 +885,30 @@
     nameInput.addEventListener('input', renderPicks);
     nameInput.addEventListener('blur', () => showPicks(false));
     projList.addEventListener('pointerdown', ev => ev.preventDefault()); // keep the focus in the name field while choosing
-    nameInput.addEventListener('keydown', ev => {
-      if (projList.hidden) { if (ev.key === 'ArrowDown') renderPicks(); return; }
+    // The same keys work from the name field and from the chevron.
+    const listKeys = ev => {
+      if (projList.hidden) {
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); renderPicks(ev.currentTarget === projAll); }
+        return;
+      }
       const n = picks.length;
       if (ev.key === 'ArrowDown') { ev.preventDefault(); markOpt(active < 0 ? 0 : (active + 1) % n); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); markOpt(active <= 0 ? n - 1 : active - 1); }
       else if (ev.key === 'Enter' && active >= 0) { ev.preventDefault(); pickProject(picks[active]); }
       else if (ev.key === 'Escape') { ev.stopPropagation(); showPicks(false); } // the list closes first, the popover on the next Escape
-    });
+    };
+    nameInput.addEventListener('keydown', listKeys);
+    projAll.addEventListener('keydown', listKeys);
+    // The chevron: all projects, open or shut. With a mouse the caret goes to the name field, so
+    // the arrows and typing work at once; on a touch screen the keyboard stays down.
+    projAll.addEventListener('pointerdown', ev => { if (document.activeElement === nameInput) ev.preventDefault(); }); // the name field keeps the focus
+    projAll.onclick = () => {
+      const shut = !projList.hidden && whole;
+      if (document.activeElement !== nameInput && matchMedia('(pointer: fine)').matches) nameInput.focus();
+      if (shut) showPicks(false); else renderPicks(true);
+    };
+    // Opened from the chevron on a touch screen nothing is focused: a tap elsewhere in the popover closes the list.
+    pop.addEventListener('pointerdown', ev => { if (!projList.hidden && !ev.target.closest('#fProjects, #fProjAll, #fTitle')) showPicks(false); });
     $('fAddSlot').onclick = () => {
       const last = draft.slots[draft.slots.length - 1];
       const start = clamp(last.end + 60, DAY_START, 1380);
@@ -988,6 +1015,7 @@
       anchor = ghost;
     }
     const isLunch = draft.id === LUNCH;
+    $('fProjAll').hidden = !!draft.id || !projectChoices().length; // the list is for a new block, and only when there is something to pick
     $('fTitle').value = draft.title;
     $('fDate').value = draft.date;
     $('fDate').hidden = isLunch;
@@ -1020,6 +1048,7 @@
     pop.hidden = true;
     $('fProjects').hidden = true;
     $('fTitle').setAttribute('aria-expanded', false);
+    $('fProjAll').setAttribute('aria-expanded', false);
     draft = null;
     if (ghost) { ghost.remove(); ghost = null; }
   }
