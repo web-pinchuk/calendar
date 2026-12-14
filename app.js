@@ -13,7 +13,7 @@
       projects: "Today's tasks", hours24: '24 hours', start: 'START', stop: 'STOP',
       startTimer: 'Start timer', stopTimer: 'Stop timer',
       lunch: 'Lunch', everyDay: 'Every day', color: 'Project color',
-      titlePh: 'Project name', addToDial: 'Task done', planRecorded: 'Recorded as done:', addTime: 'Add time', removeTime: 'Remove this time',
+      titlePh: 'Project name', projPick: 'Existing projects', addToDial: 'Task done', planRecorded: 'Recorded as done:', addTime: 'Add time', removeTime: 'Remove this time',
       add: 'Add Event', save: 'Save', del: 'Delete', cancel: 'Cancel', dup: 'Duplicate', total: 'Hours',
       more: n => `${n} more`,
       badTime: 'Check the time', badTimeBody: 'The end must be later than the start.',
@@ -87,7 +87,7 @@
       projects: 'Задачі на день', hours24: '24 години', start: 'СТАРТ', stop: 'СТОП',
       startTimer: 'Запустити таймер', stopTimer: 'Зупинити таймер',
       lunch: 'Обід', everyDay: 'Щодня', color: 'Колір проєкту',
-      titlePh: 'Назва проєкту', addToDial: 'Задачу виконано', planRecorded: 'Записано як виконане:', addTime: 'Додати час', removeTime: 'Прибрати цей час',
+      titlePh: 'Назва проєкту', projPick: 'Наявні проєкти', addToDial: 'Задачу виконано', planRecorded: 'Записано як виконане:', addTime: 'Додати час', removeTime: 'Прибрати цей час',
       add: 'Додати подію', save: 'Зберегти', del: 'Видалити', cancel: 'Скасувати', dup: 'Дублювати', total: 'Годин',
       more: n => `ще ${n}`,
       badTime: 'Перевірте час', badTimeBody: 'Кінець має бути пізніше за початок.',
@@ -163,7 +163,7 @@
       projects: 'Задачи на день', hours24: '24 часа', start: 'СТАРТ', stop: 'СТОП',
       startTimer: 'Запустить таймер', stopTimer: 'Остановить таймер',
       lunch: 'Обед', everyDay: 'Каждый день', color: 'Цвет проекта',
-      titlePh: 'Название проекта', addToDial: 'Задача выполнена', planRecorded: 'Записано как выполненное:', addTime: 'Добавить время', removeTime: 'Убрать это время',
+      titlePh: 'Название проекта', projPick: 'Существующие проекты', addToDial: 'Задача выполнена', planRecorded: 'Записано как выполненное:', addTime: 'Добавить время', removeTime: 'Убрать это время',
       add: 'Добавить событие', save: 'Сохранить', del: 'Удалить', cancel: 'Отмена', dup: 'Дублировать', total: 'Часов',
       more: n => `ещё ${n}`,
       badTime: 'Проверьте время', badTimeBody: 'Конец должен быть позже начала.',
@@ -359,6 +359,7 @@
     $('bell').setAttribute('aria-label', L().bell);
     $('fColor').title = L().color;
     $('fColor').setAttribute('aria-label', L().color);
+    $('fProjects').setAttribute('aria-label', L().projPick);
     if (GUEST) document.querySelectorAll('[data-i18n="planner"]').forEach(n => { n.textContent = L().planStats; }); // a viewer gets the statistics only
   }
   document.querySelectorAll('#lang button').forEach(b => {
@@ -837,6 +838,50 @@
       $('fColors').append(b);
     });
     $('fColor').onclick = () => { $('fColors').hidden = !$('fColors').hidden; placePop(); };
+    // Existing projects under the name of a new block, as in the statistics list: picking one fills in
+    // its name and its latest colour; a new name is simply typed.
+    const nameInput = $('fTitle'), projList = $('fProjects');
+    let picks = [], active = -1;
+    const showPicks = on => { projList.hidden = !on; nameInput.setAttribute('aria-expanded', on); placePop(); };
+    const pickProject = p => { nameInput.value = p.title; setColor(COLOR[p.color] ? p.color : PALETTE[0].id); showPicks(false); };
+    const markOpt = i => {
+      active = i;
+      [...projList.children].forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-selected', j === i); });
+      if (i < 0) { nameInput.removeAttribute('aria-activedescendant'); return; }
+      nameInput.setAttribute('aria-activedescendant', projList.children[i].id);
+      projList.children[i].scrollIntoView({ block: 'nearest' });
+    };
+    const renderPicks = () => {
+      if (!draft || draft.id) { showPicks(false); return; } // only when adding a project
+      const q = nameInput.value.trim().toLowerCase();
+      picks = statData().filter(p => p.color !== 'neutral' && p.id.includes(q)).sort((a, b) => b.last.localeCompare(a.last));
+      projList.replaceChildren(...picks.map((p, i) => {
+        const b = el('button', 'proj-opt st-pname');
+        b.type = 'button';
+        b.id = `fProj${i}`;
+        b.tabIndex = -1;
+        b.setAttribute('role', 'option');
+        const dot = el('i');
+        dot.style.background = colorOf(p).soft;
+        b.append(dot, el('b', '', p.title));
+        b.onclick = () => pickProject(p);
+        return b;
+      }));
+      markOpt(-1);
+      showPicks(picks.length > 0);
+    };
+    nameInput.addEventListener('focus', renderPicks);
+    nameInput.addEventListener('input', renderPicks);
+    nameInput.addEventListener('blur', () => showPicks(false));
+    projList.addEventListener('pointerdown', ev => ev.preventDefault()); // keep the focus in the name field while choosing
+    nameInput.addEventListener('keydown', ev => {
+      if (projList.hidden) { if (ev.key === 'ArrowDown') renderPicks(); return; }
+      const n = picks.length;
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); markOpt(active < 0 ? 0 : (active + 1) % n); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); markOpt(active <= 0 ? n - 1 : active - 1); }
+      else if (ev.key === 'Enter' && active >= 0) { ev.preventDefault(); pickProject(picks[active]); }
+      else if (ev.key === 'Escape') { ev.stopPropagation(); showPicks(false); } // the list closes first, the popover on the next Escape
+    });
     $('fAddSlot').onclick = () => {
       const last = draft.slots[draft.slots.length - 1];
       const start = clamp(last.end + 60, DAY_START, 1380);
@@ -973,6 +1018,8 @@
 
   function closeEditor() {
     pop.hidden = true;
+    $('fProjects').hidden = true;
+    $('fTitle').setAttribute('aria-expanded', false);
     draft = null;
     if (ghost) { ghost.remove(); ghost = null; }
   }
