@@ -216,11 +216,12 @@ button { cursor: pointer; border: 0; background: none; }
 .colors[hidden], .pop [hidden] { display: none; }
 .colors button { width: 34px; height: 34px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
 .colors button.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
-/* Existing projects under the name field: rows of the statistics project list, laid over the rows below so the popover keeps its size */
+/* Existing projects of the name field (opened by its chevron): rows of the statistics project list, laid over the rows below so the popover keeps its size */
 .pop-head { position: relative; }
 .proj-list { position: absolute; z-index: 3; top: 100%; left: 0; right: 0; display: flex; flex-direction: column; gap: 2px; max-height: 236px; overflow-y: auto; padding: 4px; border-radius: 12px; background: #fff; box-shadow: 0 12px 30px rgba(20, 20, 40, .16), 0 0 0 1px rgba(20, 20, 40, .08); }
 .proj-opt { flex: none; min-height: 40px; padding: 0 10px; border-radius: 9px; text-align: left; font-size: 15px; color: var(--ink); }
 .proj-opt:hover, .proj-opt.on { background: var(--panel); }
+.proj-none { padding: 10px; font-size: 14px; color: var(--muted); }
 /* Chevron in the name field: opens the whole list, like a select */
 .proj-all { flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--panel); color: var(--ink); display: grid; place-items: center; }
 .proj-all:hover { background: #e9ebef; }
